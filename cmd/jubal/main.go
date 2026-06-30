@@ -28,6 +28,26 @@ func odeToJoy() []note {
 	return out
 }
 
+// majorTriad returns the three pitch classes of a major triad on root (root, +M3, +P5).
+// From docs/theory/fundamentals.md: major triad = {0,4,7} semitones.
+func majorTriad(rootPitch int) []int { return []int{rootPitch, rootPitch + 4, rootPitch + 7} }
+
+// harmonizeOdeToJoy returns the melody plus a block-chord accompaniment (one
+// diatonic triad per beat, an octave below, softer) — a simple, in-key I-IV-V
+// harmonization of Ode to Joy in C major. The harmonic plan is the "taste"
+// (the composer's call); the engine writes and renders it.
+func harmonizeOdeToJoy() []note {
+	all := odeToJoy()
+	// chord root per beat (pitch class): C C F C G F C G C C G C C G C = I I IV I V IV I V I I V I I V I
+	roots := []int{0, 0, 5, 0, 7, 5, 0, 7, 0, 0, 7, 0, 0, 7, 0}
+	for beat, pc := range roots {
+		for _, p := range majorTriad(48 + pc) { // octave 3 (C3 = MIDI 48)
+			all = append(all, note{pitch: p, vel: 60, beat: float64(beat), len: 1})
+		}
+	}
+	return all
+}
+
 // inKey is the oracle floor: every pitch must belong to the declared scale.
 // C major pitch-classes {0,2,4,5,7,9,11}. Returns the offending pitches.
 func inKey(notes []note, scale map[int]bool) []int {
@@ -100,6 +120,32 @@ func main() {
 		printJSON(out)
 		fmt.Fprintln(os.Stderr, "jubal: M1 compose+render dispatched — check out_dir for the WAV.")
 
+	case "harmonize":
+		// jubal harmonize <out_dir> — melody + I-IV-V block-chord accompaniment.
+		outDir := "."
+		if len(os.Args) >= 3 {
+			outDir = strings.ReplaceAll(os.Args[2], "\\", "/")
+		}
+		notes := harmonizeOdeToJoy()
+		if bad := inKey(notes, cMajor()); len(bad) > 0 {
+			fmt.Fprintf(os.Stderr, "jubal: oracle FAIL — out-of-key pitches: %v\n", bad)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "jubal: oracle OK — all %d notes (melody + chords) in key (C major)\n", len(notes))
+		c := bridge.New()
+		out, err := c.Execute("compose_demo", map[string]any{
+			"bpm":     "120",
+			"out_dir": outDir,
+			"name":    "jubal_ode_harmonized",
+			"notes":   notesCSV(notes),
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "jubal: %v\n", err)
+			os.Exit(1)
+		}
+		printJSON(out)
+		fmt.Fprintln(os.Stderr, "jubal: harmonized compose+render dispatched.")
+
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -120,7 +166,8 @@ func usage() {
 
 usage:
   jubal ping              round-trip get_connection_status through the bridge (M0)
-  jubal demo <out_dir>    compose an in-key melody + render it to WAV (M1)
+  jubal demo <out_dir>       compose an in-key melody + render it to WAV (M1)
+  jubal harmonize <out_dir>  melody + I-IV-V block-chord accompaniment + render
 
 Setup: in REAPER, Actions → Show action list → Load ReaScript →
 reaper_scripts/jubal_bridge.lua → Run. Then: jubal ping / jubal demo .`)
