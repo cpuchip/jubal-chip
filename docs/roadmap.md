@@ -16,7 +16,24 @@ REAPER.
   DAW. Cleaned up after (REAPER killed, startup file removed). The headless harness
   (launch → drive → render → verify → kill) is the build/test loop for everything below.
 
-## M1 — construct + render
+## M1 — construct + render  ✅ FIRST LIGHT — live-verified 2026-06-29
+
+jubal-chip composed an in-key melody and **rendered real audio**, headlessly:
+`jubal demo` → oracle (all 15 notes in C major) passes → bridge `compose_demo`
+(set tempo, add a ReaSynth track, write the MIDI in PPQ, render) → a valid
+**2.2 MB `jubal_first_light.wav`** (Ode to Joy, 8.5s, 44.1kHz stereo, header
+`RIFF..WAVE`). The **in-key oracle gates the render** — "the oracle is the switch"
+working in music. Two render gotchas solved live: `RENDER_FORMAT="evaw"` (the
+4-byte WAV-defaults string, no base64 blob) and `RENDER_FILE`=dir + `RENDER_PATTERN`
+=filename (an empty pattern makes REAPER treat RENDER_FILE as a directory).
+
+**Still ahead in M1 (the lean tool surface):** split `compose_demo` into composable
+high-altitude tools (`set_project`/`add_track`/`write_midi`/`render`), notes as proper
+JSON params, key/scale taken from the spec not hardcoded, instrument by name/URI.
+
+---
+
+### Original plan (kept for reference)
 
 A real JSON decoder in the Lua bridge (params now matter); high-altitude tools:
 `set_project` (tempo/key/scale), `add_track` (instrument by name/URI), `write_midi`
