@@ -1,5 +1,21 @@
 # jubal-chip — active board
 
+## 2026-06-29 — M1 FIRST LIGHT + theory floor (same day as M0)
+
+**✅ M1 — jubal made real audio** (`d4d01de`). `jubal demo` → in-key oracle (15 notes,
+C major) gates → bridge `compose_demo` (tempo, ReaSynth track, MIDI in PPQ, render) →
+valid **2.2 MB `jubal_first_light.wav`** (Ode to Joy, 8.5s, 44.1k stereo, `RIFF..WAVE`),
+rendered headlessly, **delivered to Michael**. Render gotchas solved: `RENDER_FORMAT="evaw"`
+(4-byte WAV default, no blob) + `RENDER_FILE`=dir / `RENDER_PATTERN`=filename (empty
+pattern → REAPER makes a dir). The WAV is gitignored; the code that makes it is pushed.
+**Ahead in M1:** split `compose_demo` into composable tools (set_project/add_track/
+write_midi/render); key/scale from the spec, not hardcoded.
+
+**✅ Theory floor started** — `docs/theory/fundamentals.md`, digested from **Open Music
+Theory (CC BY-SA 4.0)**: scales/modes/minor-forms, key sigs, intervals, triads+7ths,
+diatonic harmony — all as semitone facts the engine uses (generalizes the in-key oracle
+beyond C major). First stone of the knowledge layer → eventually a substrate pool.
+
 ## 2026-06-29 — M0 scaffold shipped
 
 Repo created (`cpuchip/jubal-chip`, public, Apache-2.0). Music intelligence + production
