@@ -3,17 +3,18 @@
 Prove the floor before the building. Each milestone ends with a thing that *works* on the
 real path, not a stub.
 
-## M0 — drive REAPER *(the heartbeat)*  ← we are here
+## M0 — drive REAPER *(the heartbeat)*  ✅ DONE — live-verified 2026-06-29
 
 Go client ↔ Lua bridge round-trip. `jubal ping` returns `get_connection_status` from a live
 REAPER.
 
 - ✅ Go bridge client (`internal/bridge`), deterministic unit oracle green (mock IPC).
 - ✅ `jubal ping` CLI; lean Lua bridge (`reaper_scripts/jubal_bridge.lua`, M0 commands).
-- ⬜ **Live round-trip** — load the Lua bridge in REAPER, `jubal ping`, see the version.
-  *This is the M0 done-signal; until a real REAPER answers, M0 is not done.*
-  (Validation tactic: the Go client speaks xDarkzx's protocol, so it can be checked against
-  that proven bridge to isolate "is our client right?" from "is our Lua right?".)
+- ✅ **Live round-trip PROVEN** — driven *headlessly* (no GUI): a temp `__startup.lua` loads
+  the bridge, REAPER launches, `jubal ping` returns `{"engine":"jubal-chip","reaper":"7.76/x64",
+  "version":"M0","success":true}`. `reaper` came from `reaper.GetAppVersion()` inside the live
+  DAW. Cleaned up after (REAPER killed, startup file removed). The headless harness
+  (launch → drive → render → verify → kill) is the build/test loop for everything below.
 
 ## M1 — construct + render
 

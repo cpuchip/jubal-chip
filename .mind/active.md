@@ -16,9 +16,13 @@ Michael (Jubal, Gen 4:21) in the skunkworks session.
   + echo; command extracted by pattern-match, no JSON decoder yet).
 - docs/architecture + roadmap, README, CLAUDE.md, identity.
 
-**NOT done (the real M0 done-signal):** the LIVE round-trip. Load the Lua bridge in REAPER,
-run `jubal ping`, see the version. Until a real REAPER answers, M0 is open. (Verify on the
-real path — the unit test proves the client, not the system.)
+**✅ M0 DONE — live-verified 2026-06-29 (headlessly, no GUI).** Drove REAPER from the shell
+via a temp `__startup.lua` auto-loading the bridge; `jubal ping` returned
+`{"engine":"jubal-chip","reaper":"7.76/x64","version":"M0","success":true}` — the reaper
+version from `reaper.GetAppVersion()` in the live DAW. Cleaned up (REAPER killed, startup
+file removed, machine left as found). The Lua bridge works on the real path. **The headless
+harness (launch→drive→verify→kill) is now the dev loop** — we can build + test M1+ without
+Michael present; his ear is still the only judge of *taste*.
 
 **Decisions made:** Go (evidence: the protocol is 155 lines of file-IO, mastering needs no
 Python, Python only at M3 for music21/librosa). Apache-2.0. Lean tool surface, not 150.
