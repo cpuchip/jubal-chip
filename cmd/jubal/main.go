@@ -48,6 +48,60 @@ func harmonizeOdeToJoy() []note {
 	return all
 }
 
+// chordEvent is one harmonic span: a voiced triad + a bass root over [beat, beat+len).
+type chordEvent struct {
+	beat, len float64
+	bass      int   // bass note (MIDI)
+	voicing   []int // the triad voiced for smooth motion (MIDI)
+}
+
+// Voice-led I and V in C major (low register, under the melody). Chosen so the
+// inner voices move minimally between them (common tone G; C→B, E→D) — the
+// difference between "stacked" and "written" harmony. (docs/theory/fundamentals.md.)
+var (
+	chordI = []int{48, 52, 55} // C3 E3 G3   (I)
+	chordV = []int{47, 50, 55} // B2 D3 G3   (V) — G held, C→B, E→D
+	bassC  = 36                // C2
+	bassG  = 43                // G2
+)
+
+// arrangeOdeToJoy is the full 8-bar theme with its real rhythm, a voice-led I-V
+// harmonization, and a bass line. The melody and the harmonic plan are the
+// composer's calls; the engine renders them in key.
+func arrangeOdeToJoy() []note {
+	const mvel, cvel, bvel = 100, 52, 64
+	E, F, G, D, C := 64, 65, 67, 62, 60
+	// melody: pitch, beat, length (beats). Bars 4 & 8 carry the dotted rhythm.
+	mel := [][3]float64{
+		{float64(E), 0, 1}, {float64(E), 1, 1}, {float64(F), 2, 1}, {float64(G), 3, 1},
+		{float64(G), 4, 1}, {float64(F), 5, 1}, {float64(E), 6, 1}, {float64(D), 7, 1},
+		{float64(C), 8, 1}, {float64(C), 9, 1}, {float64(D), 10, 1}, {float64(E), 11, 1},
+		{float64(E), 12, 1.5}, {float64(D), 13.5, 0.5}, {float64(D), 14, 2},
+		{float64(E), 16, 1}, {float64(E), 17, 1}, {float64(F), 18, 1}, {float64(G), 19, 1},
+		{float64(G), 20, 1}, {float64(F), 21, 1}, {float64(E), 22, 1}, {float64(D), 23, 1},
+		{float64(C), 24, 1}, {float64(C), 25, 1}, {float64(D), 26, 1}, {float64(E), 27, 1},
+		{float64(D), 28, 1.5}, {float64(C), 29.5, 0.5}, {float64(C), 30, 2},
+	}
+	var out []note
+	for _, m := range mel {
+		out = append(out, note{pitch: int(m[0]), vel: mvel, beat: m[1], len: m[2]})
+	}
+	// harmony per bar; cadence bars (4, 8) move V→I
+	chords := []chordEvent{
+		{0, 4, bassC, chordI}, {4, 4, bassG, chordV}, {8, 4, bassC, chordI},
+		{12, 2, bassG, chordV}, {14, 2, bassC, chordI},
+		{16, 4, bassC, chordI}, {20, 4, bassG, chordV}, {24, 4, bassC, chordI},
+		{28, 2, bassG, chordV}, {30, 2, bassC, chordI},
+	}
+	for _, ch := range chords {
+		out = append(out, note{pitch: ch.bass, vel: bvel, beat: ch.beat, len: ch.len})
+		for _, p := range ch.voicing {
+			out = append(out, note{pitch: p, vel: cvel, beat: ch.beat, len: ch.len})
+		}
+	}
+	return out
+}
+
 // inKey is the oracle floor: every pitch must belong to the declared scale.
 // C major pitch-classes {0,2,4,5,7,9,11}. Returns the offending pitches.
 func inKey(notes []note, scale map[int]bool) []int {
@@ -146,6 +200,32 @@ func main() {
 		printJSON(out)
 		fmt.Fprintln(os.Stderr, "jubal: harmonized compose+render dispatched.")
 
+	case "arrange":
+		// jubal arrange <out_dir> — full 8-bar theme, real rhythm, voice-led I-V + bass.
+		outDir := "."
+		if len(os.Args) >= 3 {
+			outDir = strings.ReplaceAll(os.Args[2], "\\", "/")
+		}
+		notes := arrangeOdeToJoy()
+		if bad := inKey(notes, cMajor()); len(bad) > 0 {
+			fmt.Fprintf(os.Stderr, "jubal: oracle FAIL — out-of-key pitches: %v\n", bad)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "jubal: oracle OK — all %d notes (melody + voiced chords + bass) in key (C major)\n", len(notes))
+		c := bridge.New()
+		out, err := c.Execute("compose_demo", map[string]any{
+			"bpm":     "114",
+			"out_dir": outDir,
+			"name":    "jubal_ode_arranged",
+			"notes":   notesCSV(notes),
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "jubal: %v\n", err)
+			os.Exit(1)
+		}
+		printJSON(out)
+		fmt.Fprintln(os.Stderr, "jubal: arranged compose+render dispatched.")
+
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -168,6 +248,7 @@ usage:
   jubal ping              round-trip get_connection_status through the bridge (M0)
   jubal demo <out_dir>       compose an in-key melody + render it to WAV (M1)
   jubal harmonize <out_dir>  melody + I-IV-V block-chord accompaniment + render
+  jubal arrange <out_dir>    full 8-bar theme, real rhythm, voice-led chords + bass
 
 Setup: in REAPER, Actions → Show action list → Load ReaScript →
 reaper_scripts/jubal_bridge.lua → Run. Then: jubal ping / jubal demo .`)
