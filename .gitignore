@@ -1,0 +1,16 @@
+# binaries
+/jubal
+/jubal.exe
+*.exe
+
+# go workspace (jubal-chip builds standalone; GOWORK=off for the loop)
+go.work
+go.work.sum
+
+# build output / scratch
+/dist/
+/.scratch/
+*.wav
+*.mp3
+
+.DS_Store
