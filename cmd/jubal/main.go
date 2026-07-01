@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/cpuchip/jubal-chip/internal/bridge"
+	"github.com/cpuchip/jubal-chip/internal/midi"
 )
 
 // note is a beat-timed MIDI note (beats = quarter notes in 4/4).
@@ -226,6 +229,46 @@ func main() {
 		printJSON(out)
 		fmt.Fprintln(os.Stderr, "jubal: arranged compose+render dispatched.")
 
+	case "chiptune":
+		// jubal chiptune <out_dir> — write the arrangement to MIDI, then (if
+		// JUBAL_FAMISTUDIO points at FamiStudio.exe) render NES chiptune WAV + NSF.
+		outDir := "."
+		if len(os.Args) >= 3 {
+			outDir = os.Args[2]
+		}
+		notes := arrangeOdeToJoy()
+		if bad := inKey(notes, cMajor()); len(bad) > 0 {
+			fmt.Fprintf(os.Stderr, "jubal: oracle FAIL — out-of-key pitches: %v\n", bad)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "jubal: oracle OK — all %d notes in key (C major)\n", len(notes))
+		mn := make([]midi.Note, 0, len(notes))
+		for _, n := range notes {
+			mn = append(mn, midi.Note{Pitch: n.pitch, Vel: n.vel, Beat: n.beat, Len: n.len})
+		}
+		midiPath := filepath.Join(outDir, "jubal_ode.mid")
+		if err := midi.WriteFile(midiPath, 114, mn); err != nil {
+			fmt.Fprintf(os.Stderr, "jubal: midi write: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "jubal: wrote MIDI %s (%d notes)\n", midiPath, len(mn))
+		fs := os.Getenv("JUBAL_FAMISTUDIO")
+		if fs == "" {
+			fmt.Fprintln(os.Stderr, "jubal: set JUBAL_FAMISTUDIO=<path to FamiStudio.exe> to render chiptune, e.g.:")
+			fmt.Fprintf(os.Stderr, "  FamiStudio.exe %q wav-export %q\n", midiPath, filepath.Join(outDir, "jubal_chiptune.wav"))
+			return
+		}
+		for _, job := range [][2]string{{"wav-export", "jubal_chiptune.wav"}, {"nsf-export", "jubal_chiptune.nsf"}} {
+			outPath := filepath.Join(outDir, job[1])
+			cmd := exec.Command(fs, midiPath, job[0], outPath)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				fmt.Fprintf(os.Stderr, "jubal: FamiStudio %s failed: %v\n%s\n", job[0], err, out)
+			} else {
+				fmt.Fprintf(os.Stderr, "jubal: FamiStudio %s -> %s\n", job[0], outPath)
+			}
+		}
+		fmt.Fprintln(os.Stderr, "jubal: chiptune render dispatched.")
+
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -249,6 +292,8 @@ usage:
   jubal demo <out_dir>       compose an in-key melody + render it to WAV (M1)
   jubal harmonize <out_dir>  melody + I-IV-V block-chord accompaniment + render
   jubal arrange <out_dir>    full 8-bar theme, real rhythm, voice-led chords + bass
+  jubal chiptune <out_dir>   write MIDI + render NES chiptune WAV/NSF via FamiStudio
+                             (set JUBAL_FAMISTUDIO=<FamiStudio.exe>)
 
 Setup: in REAPER, Actions → Show action list → Load ReaScript →
 reaper_scripts/jubal_bridge.lua → Run. Then: jubal ping / jubal demo .`)

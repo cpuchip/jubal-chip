@@ -14,3 +14,7 @@ go.work.sum
 *.mp3
 
 .DS_Store
+
+# chiptune interchange + outputs (regenerable)
+*.mid
+*.nsf
